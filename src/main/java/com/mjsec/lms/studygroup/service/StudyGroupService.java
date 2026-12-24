@@ -258,28 +258,7 @@ public class StudyGroupService {
         validationUtils.validateBasicAccess(groupId, currentUserStudentNumber);
         StudyGroup studyGroup = validationUtils.validateStudyGroup(groupId);
 
-        // 그룹의 모든 멤버 조회
-        List<GroupMember> allMembers = groupMemberRepository.findByStudyGroup_StudyId(groupId);
-
-        // 멘토와 멘티 분리
-        GroupMember mentor = allMembers.stream()
-                .filter(member -> member.getRole() == GroupMemberRole.MENTOR)
-                .findFirst()
-                .orElse(null);
-
-        List<GroupMember> mentees = allMembers.stream()
-                .filter(member -> member.getRole() == GroupMemberRole.MENTEE)
-                .toList();
-
-        // 멘티 정보 DTO 리스트 생성
-        List<StudyGroupDetailDto.MenteeInfo> menteeInfoList = mentees.stream()
-                .map(this::createMenteeInfo)
-                .collect(Collectors.toList());
-
-        log.info("Found {} total members in study group: {} (1 mentor, {} mentees)",
-                allMembers.size(), groupId, mentees.size());
-
-        return createStudyGroupDetailDto(studyGroup, mentor, menteeInfoList);
+        return StudyGroupDetailMapper.toDto(studyGroup, groupMemberRepository.findByStudyGroup_StudyId(groupId));
     }
 
     // 관리자 권한으로 특정 그룹 상세 정보 조회
@@ -290,28 +269,7 @@ public class StudyGroupService {
 
         StudyGroup studyGroup = validationUtils.validateStudyGroup(groupId);
 
-        // 그룹의 모든 멤버 조회
-        List<GroupMember> allMembers = groupMemberRepository.findByStudyGroup_StudyId(groupId);
-
-        // 멘토와 멘티 분리
-        GroupMember mentor = allMembers.stream()
-                .filter(member -> member.getRole() == GroupMemberRole.MENTOR)
-                .findFirst()
-                .orElse(null);
-
-        List<GroupMember> mentees = allMembers.stream()
-                .filter(member -> member.getRole() == GroupMemberRole.MENTEE)
-                .toList();
-
-        // 멘티 정보 DTO 리스트 생성
-        List<StudyGroupDetailDto.MenteeInfo> menteeInfoList = mentees.stream()
-                .map(this::createMenteeInfo)
-                .collect(Collectors.toList());
-
-        log.info("Found {} total members in study group: {} (1 mentor, {} mentees)",
-                allMembers.size(), groupId, mentees.size());
-
-        return createStudyGroupDetailDto(studyGroup, mentor, menteeInfoList);
+        return StudyGroupDetailMapper.toDto(studyGroup, groupMemberRepository.findByStudyGroup_StudyId(groupId));
     }
 
     /*
@@ -532,41 +490,5 @@ public class StudyGroupService {
                         .status(studyGroup.getStatus())
                         .build())
                 .collect(Collectors.toList());
-    }
-
-    //그룹 상세 정보 DTO 생성
-    private StudyGroupDetailDto createStudyGroupDetailDto(StudyGroup studyGroup, GroupMember mentor,
-                                                          List<StudyGroupDetailDto.MenteeInfo> menteeList) {
-
-        StudyGroupDetailDto.StudyGroupDetailDtoBuilder builder = StudyGroupDetailDto.builder()
-                .studyId(studyGroup.getStudyId())
-                .name(studyGroup.getName())
-                .content(studyGroup.getContent())
-                .category(studyGroup.getCategory())
-                .generation(studyGroup.getGeneration())
-                .studyImage(studyGroup.getStudyImage())
-                .status(studyGroup.getStatus())
-                .menteeList(menteeList)
-                .menteeCount(menteeList.size())
-                .createdAt(studyGroup.getCreatedAt())
-                .updatedAt(studyGroup.getUpdatedAt());
-
-        // 멘토 정보 설정
-        if (mentor != null && mentor.getUser() != null) {
-            builder.mentorName(mentor.getUser().getName())
-                    .mentorStudentNumber(mentor.getUser().getStudentNumber());
-        }
-
-        return builder.build();
-    }
-
-    //멘티 정보 DTO 생성
-    private StudyGroupDetailDto.MenteeInfo createMenteeInfo(GroupMember mentee) {
-
-        return StudyGroupDetailDto.MenteeInfo.builder()
-                .name(mentee.getUser().getName())
-                .studentNumber(mentee.getUser().getStudentNumber())
-                .email(mentee.getUser().getEmail())
-                .build();
     }
 }
