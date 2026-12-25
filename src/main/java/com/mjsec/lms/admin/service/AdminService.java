@@ -37,7 +37,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 import com.mjsec.lms.media.service.FileService;
-import com.mjsec.lms.notification.external.WikiService;
+import com.mjsec.lms.user.event.RegistrationApproved;
+import org.springframework.context.ApplicationEventPublisher;
 
 @Slf4j
 @Service
@@ -46,7 +47,7 @@ public class AdminService {
     private final PendingUserRepository pendingUserRepository;
     private final UserRepository userRepository;
     private final StudyGroupRepository studyGroupRepository;
-    private final WikiService wikiService;
+    private final ApplicationEventPublisher events;
     private final PlanRepository planRepository;
     private final StudyActivityRepository studyActivityRepository;
     private final AttendanceRepository attendanceRepository;
@@ -62,12 +63,12 @@ public class AdminService {
                         StudyActivityRepository studyActivityRepository, AttendanceRepository attendanceRepository,
                         GroupMemberRepository groupMemberRepository, SubmissionRepository submissionRepository,
                         PlanCommentRepository planCommentRepository, AnnouncementRepository announcementRepository,
-                        WikiService wikiService, FileService fileService) {
+                        ApplicationEventPublisher events, FileService fileService) {
 
         this.pendingUserRepository = pendingUserRepository;
         this.userRepository = userRepository;
         this.studyGroupRepository = studyGroupRepository;
-        this.wikiService = wikiService;
+        this.events = events;
         this.planRepository = planRepository;
         this.studyActivityRepository = studyActivityRepository;
         this.attendanceRepository = attendanceRepository;
@@ -128,29 +129,8 @@ public class AdminService {
 
         userRepository.save(user);
 
-        try {
-            String wikiPassword = wikiService.extractPasswordFromEmail(pendingUser.getEmail());
-            boolean wikiCreated = wikiService.createWikiUser(
-                    pendingUser.getEmail(),
-                    pendingUser.getName(),
-                    wikiPassword
-            );
-
-            if (wikiCreated) {
-                log.info("Successfully created Wiki account for user: {}", pendingUser.getEmail());
-            } else {
-                // Wiki 계정 생성 실패해도 LMS 계정은 유지 (로그만 남김)
-                log.warn("Failed to create Wiki account for user: {} - LMS account still created",
-                        pendingUser.getEmail());
-            }
-        } catch (Exception e) {
-            // Wiki 서비스 오류가 LMS 계정 생성을 방해하지 않도록 예외 처리
-            log.error("Error occurred while creating Wiki account for user: {} - {}",
-                    pendingUser.getEmail(), e.getMessage());
-        }
-
         pendingUserRepository.delete(pendingUser);
-        log.info("Moved pending user to approved user: {}", user.getStudentNumber());
+        events.publishEvent(new RegistrationApproved(user.getEmail(), user.getName()));
     }
 
     /**
